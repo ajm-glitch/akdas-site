@@ -30,8 +30,12 @@ website:
         text: Models & data
       - href: picking/index.qmd
         text: Picking
-      - href: methods/index.qmd
-        text: Methods & Math
+      - text: Methods & Math
+        menu:
+          - href: methods/index.qmd
+            text: Tomography & inversion
+          - href: methods/event-selection.qmd
+            text: Event selection
       - href: plan/index.qmd
         text: Plan
       - href: literature/index.qmd
