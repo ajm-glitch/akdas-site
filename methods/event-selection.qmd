@@ -1,0 +1,115 @@
+---
+title: "Event selection"
+subtitle: "How we choose which earthquakes go into a field-data inversion"
+---
+
+::: {.callout-note}
+**Draft, December 2026.** The selection code is still being finished, so some numbers below (cut values, cell size, targets) may still change.
+:::
+
+## Why we have to choose
+
+Each event in the inversion carries its own 3-D travel-time field over the whole model grid, so memory and run time grow roughly linearly with the number of events. We can afford a few hundred events per run; we call this number $N$ (400 for now). The joint DAS + broadband catalog has about **4,700 located events** inside our model, so the question is which $N$ events tell the inversion the most about velocity structure.
+
+An event is useful for two reasons:
+
+1. **Where its rays go.** An event only samples the rock its waves pass through. Two nearby events recorded on the same receivers send almost the same rays, so the second adds little. What resolves a cell is rays crossing it **from different directions**.
+2. **How good its picks are.** A precise arrival time constrains the model more than a noisy one.
+
+The method combines both into one score per event and chooses events one at a time (greedily).
+
+## Workflow overview
+
+```
+Joint DAS + broadband catalog (~4,700 events in the model)
+  1. Keep converged locations inside the event box
+  2. Remove poorly located events          (error ellipsoid, residual rms)
+  3. Remove events known to be bad         (travel-time check)
+  4. Attach DAS and broadband picks + weights
+  5. Require a minimum number of picks
+        ↓
+  candidate pool
+  6. Turn each event's rays into weighted coverage of (cell, direction, phase)
+  7. Greedy selection: add the event that adds the most new coverage, N times
+        ↓
+  N selected events → check plots → inversion
+```
+
+## Building the candidate pool
+
+**Inputs.** Event locations and origin times come from the joint catalog. Broadband (BB) P and S picks and their uncertainties come with that catalog. DAS P and S picks on the KKFLS and TERRA cables come from the September 2026 picking run after our own cleaning. Those DAS picks are labelled by ANSS ComCat event ID, and about 3,400 catalog events have a matched ComCat ID. The other events can only have BB picks.
+
+**Location cuts.** The inversion holds event locations fixed. A wrong location makes every travel time from that event wrong, and the inversion will distort the velocity model to absorb the error. We remove events with
+
+* an error-ellipsoid semi-major axis above **10 km** (catalog median ≈ 3 km), or
+* a BB P residual rms above **1.5 s** (catalog median ≈ 0.35 s), where
+$$\mathrm{rms} = \sqrt{\tfrac{1}{n}\textstyle\sum_{i=1}^{n}\big(t^{\mathrm{obs}}_i - t^{\mathrm{pred}}_i\big)^2}.$$
+
+A small formal error doesn't guarantee a correct location, so the rms cut catches cases the ellipsoid misses. Events whose whole travel-time curve the starting model cannot explain (found by a travel-time check before inverting) are also removed.
+
+**Minimum picks.** An event stays in the pool if it has at least **100 DAS picks** *or* at least **10 BB picks** (P + S, counted on every other DAS channel, as used in the inversion, and only on receivers inside the model grid). Events with only DAS or only BB picks are allowed. This removes weak events that the greedy step might otherwise pick only because a few rays happen to reach an empty cell.
+
+## How much each pick is worth
+
+Every pick $i$ has an uncertainty $\sigma_i$ (seconds) and gets the same weight $w_i$ the inversion uses to scale its residual.
+
+**Broadband picks** are treated as independent: $w_i = 1/\sigma_i$.
+
+**DAS picks** on neighbouring channels (meters apart) share most of their noise, so 100 adjacent picks carry far less than 100 independent picks' worth of information. Within one event, cable and phase, we model the error covariance as
+$$C_{ij} = \sigma_i\sigma_j\exp\!\left(-\frac{(\xi_i-\xi_j)^2}{2\ell^2}\right) + \delta_{ij}\,\sigma_i^2,$$
+where $\xi$ is the position along the fibre and $\ell \approx 40$ m is the correlation length. The number
+$$n_i = \sum_j \frac{C_{ij}}{\sqrt{C_{ii}C_{jj}}}$$
+measures how many picks' worth of redundancy pick $i$ has (1 if isolated, larger in a dense stretch), and the weight is
+$$w_i = \frac{1}{\sqrt{C_{ii}\,n_i}}.$$
+
+All weights are scaled so a typical DAS pick has $w \approx 1$. The **information** of a pick is
+$$I_i = w_i^2,$$
+an inverse variance. Summing $I_i$ along a cable approximates the information of the whole correlated stretch, so one number captures both "many picks" and "precise picks" without over-counting correlated DAS channels.
+
+## Ray coverage
+
+For selection only, each ray is a **straight line** from the hypocentre to the receiver, sampled every 1 km. The model is split into **5 km scoring cells**, much coarser than the model grid, because the inversion smooths over tens of kilometres and rays a kilometre apart add no independent information.
+
+For a ray with direction $\mathbf{d} = \mathbf{r} - \mathbf{s}$ (receiver minus source) and length $L$:
+
+* azimuth $\phi = \operatorname{atan2}(d_x, d_y)$, in 8 sectors of 45°;
+* incidence angle from vertical $\theta = \arccos(|d_z|/L)$, in three bins: 0–30°, 30–60°, 60–90°.
+
+A **coverage key** is a combination
+$$\text{key} = (\text{cell},\ \text{direction bin},\ \text{phase}),$$
+with P and S kept separate. Counting keys instead of cells is what rewards crossing rays.
+
+Each event $e$ delivers information $a_{e,k}(\text{key})$ to every key its rays pass through: the sum of $I$ over its rays of receiver type $k$ (DAS or BB) that cross that key. For speed, groups of 10 neighbouring DAS picks are drawn as one ray carrying their summed information. DAS and BB keys are scored separately, so the few dozen BB stations aren't drowned out by thousands of DAS channels.
+
+## Greedy selection
+
+**Saturating gain.** Each key can absorb information only up to a target $T_k$, set to about **three typical rays**:
+$$T_k = 3 \times \operatorname{median}(I_{\text{ray}}) .$$
+If $F_k(\text{key})$ is the information already delivered by the events selected so far, the gain of adding event $e$ is
+$$g_{e,k} = \sum_{\text{key}} \min\!\Big(a_{e,k}(\text{key}),\ \max\big(T_k - F_k(\text{key}),\,0\big)\Big).$$
+Without a cap, the selection would pile events into the best-recorded region. With a plain yes/no count, the first noisy ray through a key would use it up.
+
+**Combining DAS and BB.** Each type's gain is divided by $G_k$, the coverage that the whole pool could reach, so the two are on the same scale:
+$$\text{score}_e = \frac{g_{e,\text{DAS}}}{G_{\text{DAS}}} + \frac{g_{e,\text{BB}}}{G_{\text{BB}}}.$$
+An event that adds 1% of the achievable DAS coverage is worth as much as one that adds 1% of the achievable BB coverage.
+
+**Loop.** Starting with $F = 0$, repeat $N$ times: add the remaining event with the highest score, then add its $a_{e,k}$ to $F_k$.
+
+**Why greedy is good enough.** Finding the best few hundred out of thousands exactly is infeasible. Because keys only fill up, the score has *diminishing returns* (it is submodular), and for such problems the greedy choice is guaranteed to reach at least $1 - 1/e \approx 63\%$ of the optimum, and usually much more. The same property lets us recompute only the top candidate's score at each step (lazy evaluation), which gives the same result much faster.
+
+## Checks before inverting
+
+The selection takes minutes and needs no inversion, so we check it first:
+
+* **Coverage growth** against the number of events. If it is still rising steeply at $N$, more events would help.
+* **Map and depth section** of the pool versus the selected events, to make sure the selection spreads across the pool.
+* **Pool versus selected distributions** of depth, magnitude, pick counts and information per event. The selection should favour well-recorded events without taking only the largest ones.
+* **Coverage maps** for DAS and BB, selection versus whole pool. Gaps present in the pool can't be filled by any selection.
+
+## Earlier runs and limitations
+
+* The DAS-only runs published so far (up to November 2026) used a simpler version: ANSS-located events only, DAS rays only, and a yes/no count of covered keys instead of the weighted, capped information.
+* **Straight rays** only approximate the real, curved ray paths, especially near the receivers and at depth.
+* **Locations are taken as correct.** The cuts remove the worst locations, not all bad ones.
+* **Most DAS picks are S.** While runs invert for Vp only, the S picks are scored in the selection but not used in the inversion. P + S runs are planned.
+* **Coverage is not resolution.** Good ray coverage doesn't guarantee an anomaly is recovered. A checkerboard test with the selected events is the real test.

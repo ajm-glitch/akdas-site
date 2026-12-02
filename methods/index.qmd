@@ -5,6 +5,8 @@ subtitle: "Eikonal body-wave tomography"
 
 Code lives in [AlaskaTomography](https://github.com/ajm-glitch/AlaskaTomography). The solver is [EikoHypoTomo](https://github.com/biondiettore/EikoHypoTomo) [@biondi2023], included as a submodule.
 
+How the earthquakes for a field-data run are chosen is on its own page: [Event selection](event-selection.qmd).
+
 ## Forward problem
 
 First-arrival travel times $T$ from each source satisfy the Eikonal equation through the velocity model $v$:
