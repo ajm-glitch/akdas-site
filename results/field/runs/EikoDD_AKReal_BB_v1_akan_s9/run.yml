@@ -1,9 +1,9 @@
 title: Real-data inversion BB only (AKAN2020, weighted)
 date: "2026-12-04"
 data: BB only
-events: 400 events from Alex's joint DAS + BB catalog (his locations), chosen by weighted greedy BB ray coverage from a pool of 2,633 (location cuts ellipsoid ≤ 10 km and BB P rms ≤ 1.5 s, at least 10 BB picks)
+events: 400 events from the joint DAS + BB catalog (its locations), chosen by weighted greedy BB ray coverage from a pool of 2,633 (location cuts ellipsoid ≤ 10 km and BB P rms ≤ 1.5 s, at least 10 BB picks)
 phases: "P only (-par 2: Vp only)"
-weighting: "1/sigma per pick, Alex's calibrated broadband pick sigma, normalised to median BB weight = 1"
+weighting: "1/sigma per pick, calibrated broadband pick sigma from the joint catalog, normalised to median BB weight = 1"
 start: AKAN2020 (3D statewide; Nayak et al. 2020), interpolated onto the inversion grid
 smoothing_km: "≈21"
 iterations: 43
@@ -13,8 +13,8 @@ status: done
 caveats:
   - "Stopped at iteration 43 of 60: the BFGS line search found no step that lowered the misfit further (a normal end, not a crash)."
   - "Resolution is not verified yet: there is no checkerboard test with this BB-only geometry and smoothing."
-  - "The resolved-area outline uses MIN_RAYS = 500 straight rays per 5 km block, set for DAS runs; with BB only few blocks reach it, so most of the model is drawn as unresolved."
+  - "The plots are unmasked: no area is shaded or outlined as unresolved, so anomalies far from the events and stations are shown at full strength even where few rays constrain them."
 notes: |
-  First broadband-only run, with events chosen from Alex's joint catalog. Same grid (1 km), starting model and smoothing (sigma_smoo 9) as the DAS + BB v1 run, so the two can be compared directly.
+  First broadband-only run, with events chosen from the joint DAS + BB catalog. Same grid (1 km), starting model and smoothing (sigma_smoo 9) as the DAS + BB v1 run, so the two can be compared directly.
 
   Plots use the jet-style colour map (red = slow, blue = fast) with labelled contour lines. The depth-average sections and the down-dip slab profile show each model as the % difference from the starting model's average velocity at each depth, next to the change from the starting model.
