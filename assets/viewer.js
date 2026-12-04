@@ -63,10 +63,13 @@
     const isRun = mode === "run";
     // data-truth="none" (field data): no true-pattern panel and no checkerboard filters.
     const noTruth = el.dataset.truth === "none";
-    const state = { items: [], filter: "All", cur: null, cmp: "", depth: null, playing: null, qty: "slices" };
+    const state = { items: [], filter: "All", cur: null, cmp: "", depth: null, lat: null, playing: null, playingLat: null, qty: "slices" };
     // Runs with absolute-velocity slices (slices_vp) get a toggle between % change and Vp.
     const QTY = [["slices", "% change (dlnV)"], ["slices_vp", "Absolute Vp"]];
     const field = (r) => (state.qty === "slices_vp" && r.slices_vp ? r.slices_vp : r.slices);
+    // East-west (longitude-depth) sections follow the same % change / Vp toggle.
+    const secField = (r) => (state.qty === "slices_vp" && r.sections_vp ? r.sections_vp : r.sections || {});
+    const lats = (r) => r.lats || [];
 
     const filters = isRun && !noTruth
       ? [
@@ -107,7 +110,7 @@
         ? list.map((r) => `<button class="akv-item" role="option" aria-selected="${r.id === state.cur}" data-id="${esc(r.id)}">
             <span class="akv-item-top"><span class="akv-item-title">${esc(r.title || r.id)}</span></span>
             <span class="akv-item-meta">${esc([isRun ? r.date || "Date not recorded" : null, r.data, r.checker_km ? r.checker_km + " km" : null, r.kind].filter(Boolean).join(" · "))}</span>
-            <span class="akv-item-meta">${r.depths.length ? r.depths.length + " depth" + (r.depths.length > 1 ? "s" : "") : "No slices yet"}${r.confirm ? " · <em>to confirm</em>" : ""}${r.warning ? ' · <strong class="akv-bad">invalid</strong>' : ""}</span>
+            <span class="akv-item-meta">${r.depths.length ? r.depths.length + " depth" + (r.depths.length > 1 ? "s" : "") : "No slices yet"}${(r.lats || []).length ? " · " + r.lats.length + " sections" : ""}${r.confirm ? " · <em>to confirm</em>" : ""}${r.warning ? ' · <strong class="akv-bad">invalid</strong>' : ""}</span>
           </button>`).join("")
         : `<p class="akv-empty-note">No runs match this filter.</p>`;
       $l.querySelectorAll(".akv-item").forEach((b) => (b.onclick = () => select(b.dataset.id)));
@@ -117,6 +120,9 @@
       state.cur = id;
       const r = byId(id);
       if (!r.depths.includes(state.depth)) state.depth = r.depths.includes(20) ? 20 : r.depths[0] ?? null;
+      if (!lats(r).includes(state.lat)) state.lat = lats(r).length ? lats(r)[Math.floor(lats(r).length / 2)] : null;
+      [state.playing, state.playingLat].forEach((t) => t && clearInterval(t));
+      state.playing = state.playingLat = null;
       if (state.cmp === id) state.cmp = "";
       try { history.replaceState(null, "", "#" + id); } catch (e) {}
       renderList();
@@ -125,7 +131,8 @@
     }
 
     function preload(r) {
-      Object.values(r.slices).concat(Object.values(r.slices_vp || {}), Object.values(r.true || {})).forEach((src) => { const i = new Image(); i.src = src; });
+      Object.values(r.slices).concat(Object.values(r.slices_vp || {}), Object.values(r.true || {}),
+        Object.values(r.sections || {}), Object.values(r.sections_vp || {})).forEach((src) => { const i = new Image(); i.src = src; });
     }
 
     function slicePanels(r) {
@@ -165,6 +172,29 @@
       if (m && r.metrics) m.innerHTML = chartSVG(r.metrics, r.depths, state.depth);
     }
 
+    function sectionPanels(r) {
+      const L = state.lat, panels = [];
+      const own = secField(r), what = own === r.sections_vp ? "Inverted Vp" : "Inverted model, % change";
+      panels.push(own[L] ? [own[L], `${what}, east–west section at ${L}°N`] : [null, `No section at ${L}°N`]);
+      if (state.cmp) {
+        const c = byId(state.cmp), cs = secField(c);
+        panels.push(cs[L] ? [cs[L], `${esc(c.title)} at ${L}°N`] : [null, `${esc(c.title)}: no section at ${L}°N`]);
+      }
+      return panels.map(([src, cap]) => `<figure class="akv-fig">${src
+        ? `<a href="${src}" class="akv-zoom" data-caption="${esc(cap)}"><img src="${src}" alt="${esc(cap)}"></a>`
+        : `<div class="akv-missing">${esc(cap)}</div>`}<figcaption>${cap}</figcaption></figure>`).join("");
+    }
+
+    function renderSections() {
+      const r = byId(state.cur);
+      const box = $d.querySelector(".akv-secs");
+      if (!box) return;
+      box.innerHTML = sectionPanels(r);
+      box.style.setProperty("--cols", box.children.length);
+      const lab = $d.querySelector(".akv-lat-val");
+      if (lab) lab.textContent = state.lat + "°N";
+    }
+
     function renderDetail() {
       const r = byId(state.cur);
       const fields = (isRun ? RUN_FIELDS : MODEL_FIELDS).filter(([k]) => (isRun && k === "date") || (r[k] != null && r[k] !== ""));
@@ -182,7 +212,7 @@
           <div class="akv-scrub-row">
             <button class="akv-play" aria-label="Play through depths">${state.playing ? "❚❚" : "▶"}</button>
             <label class="akv-depth-label" for="akv-depth-${mode}">Depth <b class="akv-depth-val">${state.depth} km</b></label>
-            <input id="akv-depth-${mode}" type="range" min="0" max="${r.depths.length - 1}" step="1" value="${i}" ${r.depths.length < 2 ? "disabled" : ""}>
+            <input id="akv-depth-${mode}" class="akv-depth-range" type="range" min="0" max="${r.depths.length - 1}" step="1" value="${i}" ${r.depths.length < 2 ? "disabled" : ""}>
             ${r.slices_vp ? `<span class="akv-qty" role="group" aria-label="Quantity">${QTY.map(([k, n]) => `<button class="akv-chip" data-qty="${k}" aria-pressed="${state.qty === k}">${n}</button>`).join("")}</span>` : ""}
             ${others.length ? `<label class="akv-cmp">Compare with <select id="akv-cmp-${mode}"><option value="">none</option>${others.map((o) => `<option value="${esc(o.id)}" ${o.id === state.cmp ? "selected" : ""}>${esc(o.title || o.id)}</option>`).join("")}</select></label>` : ""}
           </div>
@@ -191,6 +221,19 @@
         if (r.metrics) h += `<div class="akv-metrics-wrap"></div>`;
       } else {
         h += `<div class="akv-missing akv-missing-lg">No depth slices in this folder yet. Add files named like <code>z020km.png</code>.</div>`;
+      }
+
+      if (lats(r).length) {
+        const k = lats(r).indexOf(state.lat);
+        h += `<h3>East–west sections (longitude vs depth)</h3>
+        <div class="akv-scrub">
+          <div class="akv-scrub-row">
+            <button class="akv-play akv-play-lat" aria-label="Play through latitudes">${state.playingLat ? "❚❚" : "▶"}</button>
+            <label class="akv-depth-label" for="akv-lat-${mode}">Latitude <b class="akv-lat-val">${state.lat}°N</b></label>
+            <input id="akv-lat-${mode}" class="akv-lat-range" type="range" min="0" max="${lats(r).length - 1}" step="1" value="${k}" ${lats(r).length < 2 ? "disabled" : ""}>
+          </div>
+        </div>
+        <div class="akv-slices akv-secs"></div>`;
       }
 
       if (fields.length || r.notes) {
@@ -202,8 +245,21 @@
       }
       $d.innerHTML = h;
       renderSlices();
+      renderSections();
 
-      const range = $d.querySelector("input[type=range]");
+      const latRange = $d.querySelector(".akv-lat-range");
+      if (latRange) {
+        const setLat = (L) => { state.lat = L; latRange.value = lats(r).indexOf(L); renderSections(); };
+        latRange.oninput = () => setLat(lats(r)[Number(latRange.value)]);
+        const playLat = $d.querySelector(".akv-play-lat");
+        playLat.onclick = () => {
+          if (state.playingLat) { clearInterval(state.playingLat); state.playingLat = null; playLat.textContent = "▶"; return; }
+          playLat.textContent = "❚❚";
+          state.playingLat = setInterval(() => setLat(lats(r)[(lats(r).indexOf(state.lat) + 1) % lats(r).length]), 900);
+        };
+      }
+
+      const range = $d.querySelector(".akv-depth-range");
       const setDepth = (d) => {
         state.depth = d;
         if (range) range.value = r.depths.indexOf(d);
@@ -211,7 +267,7 @@
       };
       if (range) {
         range.oninput = () => setDepth(r.depths[Number(range.value)]);
-        const play = $d.querySelector(".akv-play");
+        const play = $d.querySelector(".akv-play:not(.akv-play-lat)");
         play.onclick = () => {
           if (state.playing) { clearInterval(state.playing); state.playing = null; play.textContent = "▶"; return; }
           play.textContent = "❚❚";
@@ -224,9 +280,10 @@
           state.qty = b.dataset.qty;
           $d.querySelectorAll(".akv-qty button").forEach((x) => x.setAttribute("aria-pressed", x === b));
           renderSlices();
+          renderSections();
         }));
         const cmp = $d.querySelector("select");
-        if (cmp) cmp.onchange = () => { state.cmp = cmp.value; if (state.cmp) preload(byId(state.cmp)); renderSlices(); };
+        if (cmp) cmp.onchange = () => { state.cmp = cmp.value; if (state.cmp) preload(byId(state.cmp)); renderSlices(); renderSections(); };
       }
     }
 

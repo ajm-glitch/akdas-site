@@ -15,6 +15,8 @@ folder are sorted automatically by file name:
       -> true pattern used at every depth
   - a depth image with "vp" as a separate word (vp_z020km.png, inverted_vp_20km.png)
       -> absolute-velocity slice at that depth (the viewer adds a toggle)
+  - "lat" + a latitude + "N" (inverted_model_lat60.25N.png, inverted_vp_lat60.25N.png)
+      -> east-west longitude-depth section at that latitude (second slider; "vp" as above)
   - anything else (profiles, residuals, GIFs)
       -> "Other figures", captioned from the file name
 """
@@ -32,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 DEPTH_RE = re.compile(r"(\d+(?:\.\d+)?)\s*km", re.IGNORECASE)
 VP_RE = re.compile(r"(^|[_\-\s])vp([_\-\s]|$)", re.IGNORECASE)
+LAT_RE = re.compile(r"lat(\d+(?:\.\d+)?)\s*N", re.IGNORECASE)
 
 
 def depth_of(name: str) -> float | None:
@@ -59,6 +62,8 @@ def scan(folder: Path, meta_name: str, url_prefix: str) -> dict | None:
     slices_vp: dict = {}
     true_slices: dict = {}
     true_any = None
+    sections: dict = {}
+    sections_vp: dict = {}
     other = []
     for img in sorted(folder.iterdir()):
         if img.suffix.lower() not in IMAGE_EXT:
@@ -66,7 +71,10 @@ def scan(folder: Path, meta_name: str, url_prefix: str) -> dict | None:
         url = f"{url_prefix}/{folder.name}/{img.name}"
         lower = img.name.lower()
         d = depth_of(img.name)
-        if lower.startswith("true"):
+        lat = LAT_RE.search(Path(img.name).stem)
+        if lat and img.suffix.lower() != ".gif":
+            (sections_vp if VP_RE.search(Path(img.name).stem) else sections)[f"{float(lat.group(1)):.2f}"] = url
+        elif lower.startswith("true"):
             if d is None:
                 true_any = url
             else:
@@ -107,6 +115,9 @@ def scan(folder: Path, meta_name: str, url_prefix: str) -> dict | None:
         "slices": {str(k): v for k, v in sorted(slices.items())},
         "slices_vp": {str(k): v for k, v in sorted(slices_vp.items())} or None,
         "true": {str(k): v for k, v in sorted(true_slices.items())},
+        "lats": sorted(set(sections) | set(sections_vp), key=float),
+        "sections": dict(sorted(sections.items(), key=lambda kv: float(kv[0]))),
+        "sections_vp": dict(sorted(sections_vp.items(), key=lambda kv: float(kv[0]))) or None,
         "true_any": true_any,
         "other": other,
         "metrics": {c: {str(k): v for k, v in sorted(m.items())} for c, m in metrics.items()} if metrics else None,

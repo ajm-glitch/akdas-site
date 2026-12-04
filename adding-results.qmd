@@ -16,6 +16,7 @@ You don't have to rename the files your plotting code already writes. The site s
 |---|---|
 | a number followed by `km` (`..._20km.png`, `z020km.png`) | Recovered slice at that depth, on the depth slider |
 | starts with `true` and has a depth (`true_20km.png`) | True pattern at that depth |
+| `lat` + a latitude + `N` (`inverted_model_lat60.20N.png`) | East–west (longitude–depth) section at that latitude, on a second slider. Add `vp` as a separate word (`inverted_vp_lat60.20N.png`) for the absolute-Vp version |
 | starts with `true` without a depth (`true_checkerboard.png`) | True pattern, shown at every depth |
 | anything else (`profile_se-nw.png`, `residuals.png`, `.gif`) | **Other figures**, captioned from the file name |
 
