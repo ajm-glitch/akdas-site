@@ -3,7 +3,22 @@ title: "How to add results"
 subtitle: "One folder per run. The site rebuilds itself when you push."
 ---
 
-## The short version
+## Field runs: upload the zip
+
+For a real-data run, the last cell of `evaluate_real_results.ipynb` makes `<run>_TOMO_figures.zip` in the run folder
+(every figure plus `run_metadata.yml`). Upload that zip to Claude in the project chat and ask to add it to the website.
+Claude runs
+
+```
+python scripts/import_figures.py <run>_TOMO_figures.zip
+```
+
+which puts each figure in `results/field/runs/<run>/` (depth slider, east–west and depth-average section sliders,
+other figures in a fixed order, all converted to WebP), writes `run.yml` from the metadata the first time, and replaces
+the images when a run is re-imported. Claude then checks `run.yml` and pushes. Run the notebook once with
+`PLOT_QUANTITY = "dlnV"` and once with `"Vp"` before packaging to get the % change / absolute Vp toggle.
+
+## The short version (checkerboard runs, or adding files by hand)
 
 1. Make a folder in `results/runs/` named `YYYY-MM-DD_short-name`, e.g. `2026-10-21_das3-bb_invdens-r5_10km`.
 2. Put your depth-slice images in it, and include the depth in each file name (e.g. `inverted_checkerboard_20km.png`).
@@ -17,8 +32,9 @@ You don't have to rename the files your plotting code already writes. The site s
 | a number followed by `km` (`..._20km.png`, `z020km.png`) | Recovered slice at that depth, on the depth slider |
 | starts with `true` and has a depth (`true_20km.png`) | True pattern at that depth |
 | `lat` + a latitude + `N` (`inverted_model_lat60.20N.png`) | East–west (longitude–depth) section at that latitude, on a second slider. Add `vp` as a separate word (`inverted_vp_lat60.20N.png`) for the absolute-Vp version |
+| `depthavg` + `lat` + a latitude + `N` (`depthavg_lat60.20N.png`) | Three-panel depth-average version of that section (initial / ours / change), shown under the east–west section on the same slider |
 | starts with `true` without a depth (`true_checkerboard.png`) | True pattern, shown at every depth |
-| anything else (`profile_se-nw.png`, `residuals.png`, `.gif`) | **Other figures**, captioned from the file name |
+| anything else (`profile_se-nw.png`, `residuals.png`, `slab_profile_depthavg.png`, `.gif`) | **Other figures**, shown one below the other with a caption from the file name and a standard description for known names (profiles, ray coverage, residuals, convergence, slab profile) |
 
 ## Uploading without a terminal
 
@@ -58,6 +74,8 @@ confirm: false            # true shows a "Details to confirm" tag
 source: AlaskaTomography @ <commit>, checkerboard_3D/<folder>
 captions:                 # optional captions for "Other figures"
   residuals.png: Initial vs final travel-time residuals
+descriptions:             # optional: replace the standard description of an "Other figure"
+  residuals.png: Residuals of the 400 BB events only.
 notes: |
   Anything worth remembering for the paper.
 ```

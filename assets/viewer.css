@@ -51,7 +51,11 @@
 .akv-params td { padding: 5px 0; font-family: "IBM Plex Mono", monospace; font-size: .82rem; overflow-wrap: anywhere; }
 .akv-params tr + tr > * { border-top: 1px solid var(--ak-line); }
 .akv-notes { font-size: .92rem; }
-.akv-other { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.akv-other { display: flex; flex-direction: column; gap: 34px; }
+.akv-fig-wide { max-width: 1100px; }
+.akv-fig-wide .akv-fig-title { font-size: 1rem; font-weight: 600; color: inherit; }
+.akv-desc { font-size: .9rem; color: var(--ak-muted); margin: 2px 0 10px; max-width: 75ch; line-height: 1.45; }
+.akv-davg { margin-top: 4px; }
 
 @media (max-width: 900px) {
   .akv { grid-template-columns: minmax(0, 1fr); }

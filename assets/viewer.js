@@ -71,6 +71,24 @@
     const secField = (r) => (state.qty === "slices_vp" && r.sections_vp ? r.sections_vp : r.sections || {});
     const lats = (r) => r.lats || [];
 
+    // Short descriptions shown under each heading.
+    const DESC = noTruth ? {
+      slices: "Map view of the model at one depth (use the slider, or ▶ to play through). Colours are the % change from the starting model, " +
+        "red = slower and blue = faster; the toggle switches to absolute Vp. The green dashed line is where the Slab2 slab top is at that depth, " +
+        "and the outline marks the resolved area (blocks crossed by enough rays). Newer runs also have labelled contour lines.",
+      sections: "Vertical slices running east–west at a fixed latitude, longitude across and depth down. Same colours as the depth slices " +
+        "(what the inversion changed). Earthquakes and stations within 10 km of that latitude are shown, with the Slab2 slab top.",
+      davg: "The same latitude in three panels. Left: starting model (AKAN2020); middle: our model. Both are the % difference from the " +
+        "starting model's average velocity at each depth, so the slab shows as a fast (blue) band and you see the whole structure, not only " +
+        "the change. Right: what the inversion changed (ours − start). Panels are at true scale. Follows the latitude slider above.",
+      other: "Profiles, data fit and diagnostics for this run.",
+    } : isRun ? {
+      slices: "The true checkerboard pattern and the pattern the inversion recovered, at one depth (use the slider). " +
+        "The closer the recovered pattern is to the true one, the better the data resolve that depth.",
+      other: "Profiles and other figures for this run.",
+    } : {};
+    const desc = (k) => (DESC[k] ? `<p class="akv-desc">${DESC[k]}</p>` : "");
+
     const filters = isRun && !noTruth
       ? [
           ["All", () => true],
@@ -132,7 +150,7 @@
 
     function preload(r) {
       Object.values(r.slices).concat(Object.values(r.slices_vp || {}), Object.values(r.true || {}),
-        Object.values(r.sections || {}), Object.values(r.sections_vp || {})).forEach((src) => { const i = new Image(); i.src = src; });
+        Object.values(r.sections || {}), Object.values(r.sections_vp || {}), Object.values(r.sections_davg || {})).forEach((src) => { const i = new Image(); i.src = src; });
     }
 
     function slicePanels(r) {
@@ -191,6 +209,13 @@
       if (!box) return;
       box.innerHTML = sectionPanels(r);
       box.style.setProperty("--cols", box.children.length);
+      const dbox = $d.querySelector(".akv-davg");
+      if (dbox) {
+        const src = (r.sections_davg || {})[state.lat], cap = `Depth average: initial / ours / change at ${state.lat}°N`;
+        dbox.innerHTML = `<figure class="akv-fig">${src
+          ? `<a href="${src}" class="akv-zoom" data-caption="${esc(cap)}"><img src="${src}" alt="${esc(cap)}"></a>`
+          : `<div class="akv-missing">No depth-average section at ${state.lat}°N</div>`}<figcaption>${cap}</figcaption></figure>`;
+      }
       const lab = $d.querySelector(".akv-lat-val");
       if (lab) lab.textContent = state.lat + "°N";
     }
@@ -208,7 +233,8 @@
 
       if (r.depths.length) {
         const i = r.depths.indexOf(state.depth);
-        h += `<div class="akv-scrub">
+        h += `<h3>Depth slices</h3>${desc("slices")}
+        <div class="akv-scrub">
           <div class="akv-scrub-row">
             <button class="akv-play" aria-label="Play through depths">${state.playing ? "❚❚" : "▶"}</button>
             <label class="akv-depth-label" for="akv-depth-${mode}">Depth <b class="akv-depth-val">${state.depth} km</b></label>
@@ -225,7 +251,7 @@
 
       if (lats(r).length) {
         const k = lats(r).indexOf(state.lat);
-        h += `<h3>East–west sections (longitude vs depth)</h3>
+        h += `<h3>East–west sections (longitude vs depth)</h3>${desc("sections")}
         <div class="akv-scrub">
           <div class="akv-scrub-row">
             <button class="akv-play akv-play-lat" aria-label="Play through latitudes">${state.playingLat ? "❚❚" : "▶"}</button>
@@ -234,6 +260,7 @@
           </div>
         </div>
         <div class="akv-slices akv-secs"></div>`;
+        if (r.sections_davg) h += `<h3>Depth-average sections: initial / ours / change</h3>${desc("davg")}<div class="akv-davg"></div>`;
       }
 
       if (fields.length || r.notes) {
@@ -241,7 +268,11 @@
           ${r.notes ? `<div class="akv-notes">${esc(r.notes).replace(/\n\n/g, "<br><br>")}</div>` : ""}</div>`;
       }
       if (r.other && r.other.length) {
-        h += `<h3>Other figures</h3><div class="akv-other">${r.other.map((o) => `<figure class="akv-fig"><a href="${o.src}" class="akv-zoom" data-caption="${esc(o.caption)}"><img src="${o.src}" alt="${esc(o.caption)}" loading="lazy"></a><figcaption>${esc(o.caption)}</figcaption></figure>`).join("")}</div>`;
+        // Shown one after another at full width (scroll through them), each with its description.
+        h += `<h3>Other figures</h3>${desc("other")}<div class="akv-other">${r.other.map((o) => `<figure class="akv-fig akv-fig-wide">
+            <figcaption class="akv-fig-title">${esc(o.caption)}</figcaption>
+            ${o.description ? `<p class="akv-desc">${esc(o.description)}</p>` : ""}
+            <img src="${o.src}" alt="${esc(o.caption)}" loading="lazy"></figure>`).join("")}</div>`;
       }
       $d.innerHTML = h;
       renderSlices();
