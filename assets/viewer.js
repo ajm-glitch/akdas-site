@@ -80,7 +80,7 @@
         "(what the inversion changed). Earthquakes and stations within 10 km of that latitude are shown, with the Slab2 slab top.",
       davg: "The same latitude in three panels. Left: starting model (AKAN2020); middle: our model. Both are the % difference from the " +
         "starting model's average velocity at each depth, so the slab shows as a fast (blue) band and you see the whole structure, not only " +
-        "the change. Right: what the inversion changed (ours − start). Panels are at true scale. Follows the latitude slider above.",
+        "the change. Right: what the inversion changed (ours − start). Panels are at true scale. This slider and the east–west one above move together.",
       other: "Profiles, data fit and diagnostics for this run.",
     } : isRun ? {
       slices: "The true checkerboard pattern and the pattern the inversion recovered, at one depth (use the slider). " +
@@ -216,8 +216,8 @@
           ? `<a href="${src}" class="akv-zoom" data-caption="${esc(cap)}"><img src="${src}" alt="${esc(cap)}"></a>`
           : `<div class="akv-missing">No depth-average section at ${state.lat}°N</div>`}<figcaption>${cap}</figcaption></figure>`;
       }
-      const lab = $d.querySelector(".akv-lat-val");
-      if (lab) lab.textContent = state.lat + "°N";
+      $d.querySelectorAll(".akv-lat-val").forEach((lab) => (lab.textContent = state.lat + "°N"));
+      $d.querySelectorAll(".akv-lat-range").forEach((x) => (x.value = lats(r).indexOf(state.lat)));
     }
 
     function renderDetail() {
@@ -251,16 +251,17 @@
 
       if (lats(r).length) {
         const k = lats(r).indexOf(state.lat);
-        h += `<h3>East–west sections (longitude vs depth)</h3>${desc("sections")}
-        <div class="akv-scrub">
+        // Each section block has its own latitude slider; they move together (one shared latitude).
+        const latScrub = (tag) => `<div class="akv-scrub">
           <div class="akv-scrub-row">
             <button class="akv-play akv-play-lat" aria-label="Play through latitudes">${state.playingLat ? "❚❚" : "▶"}</button>
-            <label class="akv-depth-label" for="akv-lat-${mode}">Latitude <b class="akv-lat-val">${state.lat}°N</b></label>
-            <input id="akv-lat-${mode}" class="akv-lat-range" type="range" min="0" max="${lats(r).length - 1}" step="1" value="${k}" ${lats(r).length < 2 ? "disabled" : ""}>
+            <label class="akv-depth-label" for="akv-lat-${mode}-${tag}">Latitude <b class="akv-lat-val">${state.lat}°N</b></label>
+            <input id="akv-lat-${mode}-${tag}" class="akv-lat-range" type="range" min="0" max="${lats(r).length - 1}" step="1" value="${k}" ${lats(r).length < 2 ? "disabled" : ""}>
           </div>
-        </div>
+        </div>`;
+        h += `<h3>East–west sections (longitude vs depth)</h3>${desc("sections")}${latScrub("ew")}
         <div class="akv-slices akv-secs"></div>`;
-        if (r.sections_davg) h += `<h3>Depth-average sections: initial / ours / change</h3>${desc("davg")}<div class="akv-davg"></div>`;
+        if (r.sections_davg) h += `<h3>Depth-average sections: initial / ours / change</h3>${desc("davg")}${latScrub("davg")}<div class="akv-davg"></div>`;
       }
 
       if (fields.length || r.notes) {
@@ -278,16 +279,16 @@
       renderSlices();
       renderSections();
 
-      const latRange = $d.querySelector(".akv-lat-range");
-      if (latRange) {
-        const setLat = (L) => { state.lat = L; latRange.value = lats(r).indexOf(L); renderSections(); };
-        latRange.oninput = () => setLat(lats(r)[Number(latRange.value)]);
-        const playLat = $d.querySelector(".akv-play-lat");
-        playLat.onclick = () => {
-          if (state.playingLat) { clearInterval(state.playingLat); state.playingLat = null; playLat.textContent = "▶"; return; }
-          playLat.textContent = "❚❚";
+      const latRanges = $d.querySelectorAll(".akv-lat-range");
+      if (latRanges.length) {
+        const setLat = (L) => { state.lat = L; renderSections(); };
+        latRanges.forEach((lr) => (lr.oninput = () => setLat(lats(r)[Number(lr.value)])));
+        const plays = $d.querySelectorAll(".akv-play-lat");
+        plays.forEach((pl) => (pl.onclick = () => {
+          if (state.playingLat) { clearInterval(state.playingLat); state.playingLat = null; plays.forEach((x) => (x.textContent = "▶")); return; }
+          plays.forEach((x) => (x.textContent = "❚❚"));
           state.playingLat = setInterval(() => setLat(lats(r)[(lats(r).indexOf(state.lat) + 1) % lats(r).length]), 900);
-        };
+        }));
       }
 
       const range = $d.querySelector(".akv-depth-range");
