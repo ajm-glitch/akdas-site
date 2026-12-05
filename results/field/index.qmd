@@ -13,7 +13,7 @@ Inversions of the real picks. Each run goes in its own folder in `results/field/
 
 How the events for a run are chosen is described in [Event selection](../../methods/event-selection.qmd).
 
-**Colours in the % change (dlnV) maps:** Both DAS + BB runs (v1 and v2) use the usual convention, **red = slower** and **blue = faster** than the starting model, like the absolute Vp maps. The DAS-only runs' (v2, v3, v4) dlnV maps have the colours reversed (**blue = slower**, red = faster) until they are regenerated.
+**Colours in the % change (dlnV) maps:** The BB-only run, both DAS + BB runs and DAS-only v4 use the usual convention, **red = slower** and **blue = faster** than the starting model, like the absolute Vp maps. The DAS-only v2 and v3 dlnV maps still have the colours reversed (**blue = slower**, red = faster) until they are regenerated.
 
 ::: {data-akviewer="" data-src="runs.json" data-mode="run" data-truth="none"}
 :::

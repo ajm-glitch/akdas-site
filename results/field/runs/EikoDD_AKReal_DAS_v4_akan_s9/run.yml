@@ -14,6 +14,7 @@ status: done
 description: |
   How the 400 events were chosen: the pool is the 1,682 cleaned events with ANSS locations inside the checkerboard event box, at depths of 200 km or less, minus events with bad picks (none were excluded for this run). For each event, straight rays are drawn from the hypocenter to every channel with a good pick (every other channel, as in the inversion; P and S counted separately), and each (5 km cell, ray direction, phase) combination they cross is recorded. Events are then added greedily, each time picking the one that adds the most combinations not yet covered, until there are 400. Events with few picks or that repeat already-covered paths add little, so this favours many picks and crossing rays without separate filters. The 400 selected events cover 55,809 of the 58,188 combinations in the pool.
 caveats:
+  - "The plots are unmasked: no area is shaded or outlined as unresolved, so anomalies far from the events and stations are shown at full strength even where few rays constrain them."
   - "Colour scale is set automatically from the 99th percentile of |dlnV| in the resolved area; read the limit from the colour bar."
   - "Resolution is not verified yet: there is no checkerboard test with the same smoothing (sigma 9) yet."
 captions:
@@ -25,6 +26,8 @@ captions:
   f_residuals.webp: Initial vs final travel-time residuals
   g_bfgs_convergence.webp: BFGS convergence (normalized objective vs iteration)
 notes: |
+  Figures regenerated on 2026-12-04 with the updated evaluation notebook (contour lines, depth-average sections, down-dip slab profile, red = slow).
+
   Same setup as v2 and v3 except the starting model: AKAN2020 (v2 used AK112, v3 AKEP2020). Because dlnV is the % change from each run's own starting model, the dlnV slices of v2, v3 and v4 are relative to different references.
 
-  Depth slices show either dlnV or the absolute P velocity (Vp, km/s); switch with the buttons above the slice. Each shows the Slab2 slab-top contour at that depth (green dashed), the two profile lines and the event epicentres. The black outline marks the resolved area; outside it the model is drawn in darkened colours. Smoothing is sigma_smoo 9 grid cells on the 1 km grid, about 21 km full width at half maximum.
+  Depth slices show either dlnV or the absolute P velocity (Vp, km/s); switch with the buttons above the slice. Each shows the Slab2 slab-top contour at that depth (green dashed), the two profile lines and the event epicentres. Labelled dashed lines are velocity contours. Smoothing is sigma_smoo 9 grid cells on the 1 km grid, about 21 km full width at half maximum.

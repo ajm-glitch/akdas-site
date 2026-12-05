@@ -13,6 +13,7 @@ rms: "2.080 s → 0.612 s (objective reduced by 91%; final/initial = 0.087)"
 source: "AlaskaTomography, real_data_inversion (run EikoDD_AKReal_DASBB_v2_akan_s6)"
 status: done
 caveats:
+  - "The plots are unmasked: no area is shaded or outlined as unresolved, so anomalies far from the events and stations are shown at full strength even where few rays constrain them."
   - "Not directly comparable to v4 in the objective: v4 used equal weights and this run uses 1/sigma weights, so the objective is in different units."
   - "Event locations differ from v2–v4: the joint DAS + BB relocations are on average about 1.5 s earlier in origin time and about 5 km deeper than ANSS."
   - "Resolution is not verified yet: there is no checkerboard test with the same smoothing (sigma 6) and DAS + BB geometry."
@@ -21,6 +22,6 @@ captions:
 notes: |
   Same as DAS + BB v1 (same events, locations, picks and weights) except the smoothing: sigma_smoo 6 instead of 9, about 14 km instead of 21 km full width at half maximum.
 
-  Depth slices show either the % change in velocity from the starting model (dlnV) or the absolute P velocity (Vp, km/s); switch with the buttons above the slice. Each shows the Slab2 slab-top contour at that depth (green dashed), the two profile lines, the event epicentres and the broadband stations (orange triangles). The white outline marks the resolved area; outside it the model is drawn in darkened colours. Labelled dashed lines are velocity contours. ell_fit shows the fit of the DAS pick-error correlation used to set the correlation length.
+  Depth slices show either the % change in velocity from the starting model (dlnV) or the absolute P velocity (Vp, km/s); switch with the buttons above the slice. Each shows the Slab2 slab-top contour at that depth (green dashed), the two profile lines, the event epicentres and the broadband stations (orange triangles). Labelled dashed lines are velocity contours. ell_fit shows the fit of the DAS pick-error correlation used to set the correlation length.
 
-  Figures regenerated on 2026-12-04 with the updated evaluation notebook: higher-contrast colour maps with contour lines, the depth-average sections (initial / ours / change) and the down-dip slab profile.
+  Figures regenerated on 2026-12-04 with the updated evaluation notebook, without the resolved-area mask: higher-contrast colour maps with contour lines, the depth-average sections (initial / ours / change) and the down-dip slab profile.
